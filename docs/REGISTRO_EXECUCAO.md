@@ -570,3 +570,23 @@ O registro não é histórico de conversa: é histórico auditável de artefatos
 - Memória clínica: grupos de conceitos desenhados como áreas tracejadas, nomeados pelo conceito mais conectado com as palavras da nota ("Em torno de …"), rótulos maiores e legenda de tamanho/linhas.
 - Perfil do paciente: mensagem específica para ADMIN (sem acesso clínico) e orientação quando não há sessões.
 - Verificado nesta rodada (SQLite, sem PostgreSQL): backend **513 aprovados, 4 ignorados**, `ruff` limpo; frontend **226 aprovados**, `tsc`/build ok, lint sem erros. Revisão de design feita em navegador headless no desktop e mobile; não houve inspeção em tema escuro nem revisão profissional.
+
+## Quantização do modelo local — 24/11/2026
+
+- `ollama show llama3.1` executado no contêiner `backend-ollama-1` (Ollama `ollama/ollama:latest`): tag `llama3.1:latest`, ID `46e0c10c039e`, 4,9 GB, arquitetura llama, **8,0B parâmetros, quantização Q4_K_M**, contexto máximo 131072, embedding 4096.
+- Coincide com a tag `8b-instruct-q4_K_M` da biblioteca do Ollama. As medições de `llama3.1` citadas nas ADR-003/004/005 e em `docs/research/` presumem esse modelo, mas o registro de cada medição não anotou a quantização na época; o ID da imagem local foi baixado 44 h antes desta consulta.
+
+## Repetições da extração com llama3.1 Q4_K_M — 24/11/2026
+
+- Três execuções sequenciais de `Backend/tests/evaluate_extraction.py` com `OLLAMA_MODEL=llama3.1` (Q4_K_M, ID `46e0c10c039e`), Ollama 0.40.15 em contêiner temporário na porta 11499 com o volume do `llama3.1`, CPU, 16 GB de RAM. 20 notas sintéticas curtas e 44 conceitos de gabarito, os mesmos da medição de 06/11. Nenhum erro de geração.
+
+| Execução | Notas com grafo | Conceitos antes → depois da validação (de 44) | Nós mantidos/propostos | Arestas mantidas/propostas | Mediana (s) | Máximo (s) |
+|---|---|---|---|---|---|---|
+| 1 | 16/20 | 36 → 26 | 46/78 | 11/28 | 37,9 | 144,2 |
+| 2 | 16/20 | 32 → 24 | 41/66 | 16/27 | 31,4 | 84,0 |
+| 3 | 17/20 | 38 → 25 | 41/61 | 9/21 | 33,8 | 60,7 |
+
+- **Leitura:** 24 a 26 de 44 conceitos (cerca de 57%), 16 a 17 de 20 notas com grafo e mediana de 31 a 38 s por nota. A validação literal descarta cerca de um terço dos nós e mais da metade das arestas propostas.
+- **Comparação com 06/11 (19/44, 11/20 notas, ~43 s):** os valores novos são maiores, mas a diferença não é conclusiva. A saída não é determinística e a medição antiga não anotou a quantização nem o ID do modelo. Não tratar a melhora como efeito de alguma mudança específica.
+- **Limites:** só 3 repetições, notas curtas e explícitas, gabarito do mesmo autor das notas: não é taxa real. Notas longas não foram rodadas. Texto do TCC1 não alterado. **G0 continua BLOQUEADO.**
+- Resumos em JSON das 3 execuções: guardados no scratchpad da sessão (`rep1.txt` a `rep3.txt`), não versionados.
